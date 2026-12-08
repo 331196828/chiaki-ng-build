@@ -26,7 +26,12 @@ jobs:
           submodules: recursive
       - uses: msys2/setup-msys2@v2
         with:
-          msystem: mingw64
+          # MSYS2 deprecated MINGW64 (2026-03-15) and has begun dropping
+          # MINGW64 leaf packages (2026-10-24); mingw-w64-x86_64-qt6-tools
+          # is gone from the mingw64 repo, which broke this job at pacboy
+          # install time. Build in UCRT64 instead; pacboy ":p" entries
+          # resolve to the ucrt64 variants automatically.
+          msystem: ucrt64
           update: true
           install: git diffutils
           pacboy: >-
@@ -65,6 +70,15 @@ jobs:
             vulkan-headers:p
             libevent:p
             
+      - name: Alias /mingw64 to /ucrt64
+        # Steps below and scripts/build-libplacebo-windows.sh still
+        # reference the /mingw64 prefix. Point it at /ucrt64 with a
+        # Windows junction so those paths keep working unchanged.
+        run: |
+          if [ -d /mingw64 ] && [ ! -L /mingw64 ]; then mv /mingw64 /mingw64.orig; fi
+          cmd //c mklink /J "$(cygpath -w /mingw64)" "$(cygpath -w /ucrt64)"
+          ls /mingw64/bin | head
+
       - name: Install packaging tools
         run: pacman -S --needed git make unzip zip --noconfirm
 
